@@ -28,6 +28,19 @@ class Question(BaseModel, extra="forbid"):
     def normalize_topic(cls, value):
         return topic_label(value) if isinstance(value, str) else value
 
+    def for_mcp_draft(self):
+        """Recover simple topic prefixes only when importing new MCP drafts."""
+        data = self.model_dump()
+        if self.topic != "General" or not self.prompt.startswith("["):
+            return data
+        label, _, rest = self.prompt[1:].partition("]")
+        if (not rest or rest[0] not in " \t" or not rest.strip() or not rest.lstrip()[:1].isalpha()
+                or not 2 <= len(label.strip()) <= 60 or not label[:1].isalpha()
+                or not all(c.isalnum() or c in " +#&-" for c in label)):
+            return data
+        data.update(topic=topic_label(label), prompt=rest.lstrip())
+        return data
+
     @model_validator(mode="after")
     def distinct(self):
         if any("\x00" in s for s in [self.prompt, *self.options]):

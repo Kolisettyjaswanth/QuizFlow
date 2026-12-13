@@ -42,7 +42,7 @@ async def create_quiz(title: Title, questions: Questions) -> str:
     """Save a new private draft for trainer review. Supply 1 to 30 questions with four distinct options in A to D order and the correct letter. When appropriate, add a concise topic to each question and reuse consistent labels across questions. Never publishes."""
     try:
         quiz = await Quiz.objects.acreate(
-            owner_id=owner.get(), title=title, questions=[q.model_dump() for q in questions]
+            owner_id=owner.get(), title=title, questions=[q.for_mcp_draft() for q in questions]
         )
     finally:
         # MCP requests run outside Django's request_finished signal.
