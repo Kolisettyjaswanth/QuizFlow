@@ -2,14 +2,14 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 Title = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^\r\n\x00]+$")
 ]
 Option = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
 ]
 
 
-class Question(BaseModel):
+class Question(BaseModel, extra="forbid"):
     prompt: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
     ]
@@ -18,6 +18,8 @@ class Question(BaseModel):
 
     @model_validator(mode="after")
     def distinct(self):
+        if any("\x00" in s for s in [self.prompt, *self.options]):
+            raise ValueError("Remove null characters.")
         if len({o.casefold() for o in self.options}) != 4:
             raise ValueError("Each option must be different.")
         return self

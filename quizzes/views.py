@@ -31,12 +31,16 @@ def home(request):
 
 
 @login_required
+@never_cache
 def edit(request, pk):
     quiz = get_object_or_404(Quiz, pk=pk, owner=request.user)
     if quiz.published:
         return redirect("results", pk)
     if request.method == "POST":
         data = request.POST
+        if data.get("revision") != str(quiz.revision):
+            messages.error(request, "This draft has changed. Reopen it before editing.")
+            return redirect("home")
         quiz.title = data.get("title", "")
         quiz.questions = [
             dict(
@@ -51,12 +55,12 @@ def edit(request, pk):
         except ValidationError:
             messages.error(
                 request,
-                "Fill in every field and give each question four different options.",
+                "Check the title, question text and correct answers. Use four different options per question.",
             )
         else:
             live = data.get("action") == "publish"
-            if data.get("revision") != str(quiz.revision) or not Quiz.objects.filter(
-                pk=pk, revision=quiz.revision, published=False
+            if not Quiz.objects.filter(
+                pk=pk, owner=request.user, revision=quiz.revision, published=False
             ).update(**draft.model_dump(), published=live, revision=quiz.revision + 1):
                 messages.error(
                     request,
@@ -72,6 +76,7 @@ def edit(request, pk):
 
 
 @login_required
+@never_cache
 def results(request, pk):
     quiz = get_object_or_404(Quiz, pk=pk, owner=request.user, published=True)
     return render(
@@ -104,10 +109,11 @@ def exam(request, code, receipt=None):
         answers = [data.get(str(i)) for i in range(1, len(quiz.questions) + 1)]
         try:
             original, key = signing.loads(data.get("ticket", ""), max_age=86400)
-        except signing.BadSignature:
+        except (signing.BadSignature, ValueError):
             original = None
         if (
             original != str(code)
+            or "\x00" in name
             or not 1 <= len(name) <= 80
             or any(a not in list("ABCD") for a in answers)
         ):
@@ -121,4 +127,7 @@ def exam(request, code, receipt=None):
                 quiz=quiz, receipt=key, defaults={"name": name, "score": score}
             )
             return redirect("receipt", code, key)
+    for i, question in enumerate(quiz.questions, 1):
+        question.pop("correct", None)
+        question["selected"] = request.POST.get(str(i))
     return render(request, "exam.html", {"quiz": quiz, "ticket": ticket})

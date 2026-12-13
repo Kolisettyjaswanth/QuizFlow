@@ -8,6 +8,7 @@ SECRET_KEY = os.environ["SECRET_KEY"] if HOST else "local-development-only"
 DEBUG = False
 ALLOWED_HOSTS = [HOST] if HOST else ["localhost", "127.0.0.1"]
 if HOST:
+    SECURE_HSTS_SECONDS = 31536000
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True

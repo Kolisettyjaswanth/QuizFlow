@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% firstof quiz.title "Trainer workspace" %} · QuizFlow</title>
+<link rel="icon" href="data:,"><title>{% firstof quiz.title "Trainer workspace" %} · QuizFlow</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#182440;font:16px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
 header{background:white;border-bottom:1px solid #dee3ed}nav,main{width:min(92%,870px);margin:auto}nav,.row,.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}nav,.row{justify-content:space-between}nav{min-height:74px;padding:12px 0}
@@ -11,22 +11,22 @@ details{background:#efeeff;border-color:#dcd9fa}summary{cursor:pointer;font-weig
 a{color:#463cb7;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}
 button,.btn{display:inline-block;cursor:pointer;background:#5046cf;color:white;border:0;border-radius:10px;padding:12px 18px;font:600 15px system-ui}
 button:hover,.btn:hover{background:#383291;color:white;text-decoration:none}.muted{color:#4239af;background:#eeedff}
-input,textarea{width:100%;border:1px solid #cbd3df;border-radius:9px;padding:12px;font:inherit;color:inherit;min-width:0}textarea{resize:vertical}
+input,textarea{width:100%;border:1px solid #cbd3df;border-radius:9px;padding:12px;font:inherit;color:inherit;min-width:0}textarea{resize:vertical;min-width:0;field-sizing:content}div.option{margin-top:10px}.option textarea{flex:1;min-height:52px}.option label{margin:0}.choice span{min-width:0}.row>div{min-width:0}
 label{display:block;font-weight:600;margin:12px 0 6px}.option{display:flex;align-items:center;gap:12px;font-weight:450}.choice{padding:13px;border:1px solid #dde2ee;border-radius:10px;cursor:pointer}.option:has(:checked){background:#edecff;border-color:#5046cf}
 input[type=radio]{width:19px;height:19px;flex:none;accent-color:#5046cf}
 .tag{display:inline-block;color:#5046bc;font-size:12px;font-weight:750;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:10px}
 .live,.success{color:#08644e}.error,.success{padding:12px;background:#def6ec;border-radius:9px;margin-bottom:15px}.error,.errorlist{color:#922038;background:#ffedf0}
 table{width:100%;text-align:left;border-collapse:collapse;table-layout:fixed}td,th{border-bottom:1px solid #e3e6ef;padding:12px 4px}th{color:#556078;font-size:14px}td:last-child,th:last-child{text-align:right}
-pre{white-space:pre-wrap;font:inherit}.narrow{max-width:450px;margin:5vh auto}.copy{flex:1;min-width:140px}
+textarea,.choice span,h2[style]{tab-size:4}.narrow{max-width:450px;margin:5vh auto}.copy{flex:1;min-width:140px}
 @media(max-width:540px){main{padding-top:25px}.row>div{width:100%}.actions button{flex:auto}table{font-size:14px}}
 </style></head><body><header><nav><span class="brand"><b>✓</b>QuizFlow</span>
-{% if user.is_authenticated and not code_public and not ticket and not attempt %}<form method="post" action="/logout/">{% csrf_token %}<button class="muted">Sign out</button></form>{% endif %}
+{% if user.is_authenticated and not ticket and not attempt %}<form method="post" action="/logout/">{% csrf_token %}<button class="muted">Sign out</button></form>{% endif %}
 </nav></header><main>{% for message in messages %}<div role="status" class="{{ message.tags }}">{{ message }}</div>{% endfor %}
 {% block body %}{% endblock %}</main>
 <script>
 async function copyLink(button){
  const field=button.previousElementSibling;
  try{await navigator.clipboard.writeText(field.value);button.textContent="Copied ✓"}
- catch{field.select();button.textContent="Copy selection manually"}
+ catch{if(field.type==="password"){field.type="text";field.onblur=()=>{field.type="password"}}field.focus();field.select();button.textContent="Copy selection manually"}
 }
 </script></body></html>

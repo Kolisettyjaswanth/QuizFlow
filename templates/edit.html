@@ -10,8 +10,8 @@
 <textarea name="prompt{{ n }}" id="p{{ n }}" rows="3" maxlength="800" required>{{ q.prompt }}</textarea>
 <small>Choose the correct option</small>
 {% for option in q.options %}{% cycle 'A' 'B' 'C' 'D' as letter silent %}
-<div class="option"><input type="radio" name="correct{{ n }}" value="{{ letter }}" aria-label="Mark {{ letter }} correct" required {% if q.correct == letter %}checked{% endif %}>
-<label for="{{ letter }}{{ n }}">{{ letter }}</label><input id="{{ letter }}{{ n }}" name="{{ letter }}{{ n }}" value="{{ option }}" maxlength="300" required></div>
+<div class="option"><input type="radio" name="correct{{ n }}" value="{{ letter }}" aria-label="Question {{ n }}: mark {{ letter }} correct" required {% if q.correct == letter %}checked{% endif %}>
+<label for="{{ letter }}{{ n }}">{{ letter }}</label><textarea rows="1" id="{{ letter }}{{ n }}" name="{{ letter }}{{ n }}" maxlength="300" required>{{ option }}</textarea></div>
 {% endfor %}</section>{% endwith %}{% endfor %}
 <p>Publishing locks these questions so all students take the same assessment.</p>
 <div class="actions"><button class="muted" name="action" value="save">Save draft</button><button name="action" value="publish">Publish &amp; get link →</button></div>

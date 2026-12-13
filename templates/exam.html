@@ -7,7 +7,7 @@
 <form method="post">{% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">
 <section><label for="name">Your name</label><input id="name" name="name" autocomplete="name" maxlength="80" value="{{ request.POST.name }}" required></section>
 {% for q in quiz.questions %}{% with n=forloop.counter %}
-<section><span class="tag">Question {{ n }} of {{ quiz.questions|length }}</span><h2 style="white-space:pre-wrap">{{ q.prompt }}</h2>
-{% for option in q.options %}<label class="option choice"><input type="radio" name="{{ n }}" value="{% cycle 'A' 'B' 'C' 'D' %}" required><span style="white-space:pre-wrap">{{ option }}</span></label>{% endfor %}</section>
+<section role="group" aria-labelledby="question{{ n }}"><span class="tag">Question {{ n }} of {{ quiz.questions|length }}</span><h2 id="question{{ n }}" style="white-space:pre-wrap">{{ q.prompt }}</h2>
+{% for option in q.options %}{% cycle 'A' 'B' 'C' 'D' as letter silent %}<label class="option choice"><input type="radio" name="{{ n }}" value="{{ letter }}" {% if q.selected == letter %}checked{% endif %}required><span style="white-space:pre-wrap">{{ option }}</span></label>{% endfor %}</section>
 {% endwith %}{% endfor %}
 <button>Submit answers →</button></form>{% endif %}{% endblock %}
