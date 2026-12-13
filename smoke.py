@@ -53,6 +53,9 @@ async def create(url, headers=None, *, title="Python Basics", questions=QUESTION
                 assert [t.name for t in tools] == ["create_quiz"]
                 schema = tools[0].inputSchema
                 assert set(schema["required"]) == {"title", "questions"}
+                question = schema["$defs"]["Question"]
+                assert "topic" in question["properties"] and "topic" not in question["required"]
+                assert set(question["required"]) == {"prompt", "options", "correct"}
                 print("MCP initialized, single tool discovered", info.protocolVersion)
                 for invalid in [
                     [], QUESTIONS * 7,
@@ -60,6 +63,8 @@ async def create(url, headers=None, *, title="Python Basics", questions=QUESTION
                     [dict(QUESTIONS[0], options=["a", "b", "c"])],
                     [dict(QUESTIONS[0], options=["a", "b", "c", " A "])],
                     [dict(QUESTIONS[0], prompt=" ")],
+                    [{"prompt": "Missing options and answer"}],
+                    [dict(QUESTIONS[0], options=["a\nb", "a\r\nb", "c", "d"])],
                 ]:
                     rejected = await session.call_tool(
                         "create_quiz", {"title": "Invalid", "questions": invalid}
@@ -71,7 +76,7 @@ async def create(url, headers=None, *, title="Python Basics", questions=QUESTION
                 assert not result.isError
                 match = re.search(r"Draft #(\d+) saved with 5 questions", result.content[0].text)
                 assert match
-                print("Six invalid calls rejected, draft saved")
+                print("Eight invalid calls rejected, draft saved")
                 return match[1]
 
 
@@ -192,10 +197,16 @@ def verify_stored_answers():
 
 
 def exercise_insights(client, student, url):
-    pk = asyncio.run(create(url, title="Python Fundamentals Assessment", questions=FUNDAMENTALS))
+    questions = [q.copy() for q in FUNDAMENTALS]
+    # Exercise both import paths through the SDK, then review before publishing.
+    questions[0].pop("topic")
+    questions[0]["prompt"] = "[Variables] " + questions[0]["prompt"]
+    questions[1]["prompt"] = "[Python] " + questions[1]["prompt"]
+    pk = asyncio.run(create(url, title="Python Fundamentals Assessment", questions=questions))
     edit, results = f"/edit/{pk}/", f"/results/{pk}/"
     data = form(page(client.get(edit)))
-    assert data["topic2"] == "Variables"
+    assert data["topic1"] == "Variables" and data["prompt1"] == FUNDAMENTALS[0]["prompt"]
+    assert data["topic2"] == "Variables" and data["prompt2"] == questions[1]["prompt"]
     data.update(prompt2="Which Python variable name is valid?", topic2="  variables ", action="save")
     saved = form(page(client.post(edit, data=data)))
     assert saved["topic2"] == "variables" and saved["prompt2"] == data["prompt2"]

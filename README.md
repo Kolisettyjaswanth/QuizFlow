@@ -2,95 +2,83 @@
 
 **Teach a topic. Test understanding. Identify learning gaps.**
 
-QuizFlow helps independent trainers and coaching institutes turn a Claude conversation into a graded multiple-choice assessment. Trainers review the questions before sharing a link. Students need only a name and a browser. Training teams and educators can see which topics to revisit and export results without copying responses into a spreadsheet.
+[Open QuizFlow](https://quizflow-86xg.onrender.com/)
 
-## How it works
+QuizFlow turns questions from a trainer’s Claude conversation into a graded assessment. Independent trainers, coaching institutes and training teams can review a draft, share one link and see what to teach again without copying questions into a form or tallying answers in a spreadsheet.
 
-1. Claude generates questions and calls the `create_quiz` tool through the Model Context Protocol (MCP).
-2. QuizFlow validates the questions and saves a private draft. The trainer can edit the wording, topic labels, options and answer key.
-3. The trainer publishes the assessment and shares the student link. Publishing locks the questions for consistent scoring.
-4. Django grades submissions on the server. Students see their own score and suggestions for practice. Trainers can inspect class results, expand difficult questions and download a CSV.
+## Run an assessment
 
-The assessment stays available after the chat ends. QuizFlow makes no AI inference calls and requires no AI API keys.
+1. **Connect your account.** Select **Create account** on the sign-in page. On your dashboard, expand **Create a quiz with Claude** and select **Copy MCP URL**. This private URL lets its holder create drafts in your workspace. Share only the student link with your class.
+2. **Create a draft.** In Claude’s connector settings, add a custom connector called QuizFlow, paste the full private HTTPS URL and enable it in a chat. Use the prompt below, approve the `create_quiz` call and refresh your dashboard.
+3. **Review and publish.** Check factual accuracy, wording, choices, correct answers and topics. Save the draft or publish it. Publishing locks the questions and answer key so all submissions use the same marking scheme.
+4. **Share the student link.** Students open it in a browser, enter a name, select one answer per question and submit without registering. They receive a score and, where available, topics to practise. The assessment stays online after Claude closes.
+5. **Plan the next class.** Open **Results & link**. Review the weakest topics, expand a question to inspect common mistakes, or select **Export CSV** for your records.
 
-## Reading results
+### Example Claude prompt
 
-- **Topics** are optional. Give related questions the same short label (up to 60 characters). Spaces and capitalization are normalized for grouping. Missing labels appear under **General**, which is excluded from revision suggestions.
-- **Class performance** counts every submission, including older scores. Percentages are shown to at most one decimal place. A dash means no score is available.
-- **Accuracy** is correct answers divided by recorded answers. A topic with two questions and five complete submissions has ten answer opportunities. Expand a question to see counts and all ties for the most common incorrect choice.
-- **Topics to revisit** lists up to three classified topics with the lowest accuracy. Below 50% suggests revision, 50% to below 80% suggests practice, and 80% or higher is strong. Python applies these rules before rounding. Fewer than five detailed submissions trigger an early-results notice.
-- **Student receipts** show the score, percentage, correct and incorrect totals and any classified topics with missed questions. Keep receipt links private. Anyone with a receipt link can view that result.
-- **Export CSV** downloads one row per submission with the assessment, name, score, total marks, percentage, correct and incorrect counts, date, time and timezone. The file uses UTF-8 with a BOM and Indian Standard Time. Store it securely. Only the assessment owner can access the report and export.
+> Use QuizFlow to save one Python basics quiz with two questions each on Variables, Loops and Functions. Include four distinct choices, the correct letter A–D and the matching topic on each question. Include one short code example.
 
-## Trainer accounts
+Claude connects from the cloud and needs a public HTTPS endpoint on port 443. A local server works for SDK tests. See [Claude’s remote connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) for account limits and setup.
 
-Select **Create account** on the sign-in page. Choose a username, email and password. After registration, QuizFlow opens your own dashboard. Copy your private MCP URL there and connect it to your Claude account. Students only need the published quiz link.
+## How topics and results work
 
-Email format is checked but inbox ownership is unverified. Signup allows ten attempts per client address per ten minutes in each server process. For larger deployments, configure shared rate limiting and verify proxy client addresses.
+**Topic labels.** A draft accepts 1–30 questions. Each has a prompt, four choices in A–D order, a correct letter and an optional topic of up to 60 characters. Use the same short label for related questions.
 
-## Deploy on Render
+On MCP import, QuizFlow can extract a leading label such as `[Loops] What does this print?` when the topic is missing, blank or `General`. A specific explicit topic wins and keeps the prompt intact. The rule reads the prefix literally and does not infer the subject. Check bracketed programming expressions during review. Existing questions and manual edits are never automatically relabelled.
 
-### Updating an existing service
+**Class results.** Every submission contributes to the count, average, highest and lowest percentages. A dash means no score is available. Each question is worth one point. Older score-only records appear in results and exports but contribute no question or topic data. The report shows how many submissions have complete answers.
 
-1. Record the current deployed revision and take a restorable PostgreSQL backup. Keep the same service, database, secret key and trainer credentials. Check whether a push to the connected branch triggers an automatic deployment.
-2. Deploy the approved revision. The existing startup script applies `quizzes.0002_attempt_answers` before Uvicorn starts. It adds one nullable JSON column. Each new submission stores selected letters in published question order. Older submissions keep their scores and have no recorded answers. The report displays detailed coverage and excludes those older rows from question and topic metrics.
-3. Verify the health check, a previous login, quiz and receipt, then use the existing Claude connector to create a tagged draft. Publish, submit and check the report and CSV.
-4. If checks fail, redeploy the previous application revision against the same database. Leave the nullable column in place to preserve recorded answers. The previous application can write score-only rows. Avoid editing tagged drafts on the previous version because it may discard labels. Investigate failures before considering any data restore.
+**Learning gaps.** Topic grouping ignores case and repeated spaces. Accuracy divides correct choices by recorded answer opportunities. Two questions answered on five complete submissions give ten opportunities. A topic with two correct answers out of ten has 20% accuracy. Expand its questions to see which incorrect choices were most common, including ties, before deciding what to explain again.
 
-### New installation
+| Accuracy before rounding | Report label | Suggested action |
+| --- | --- | --- |
+| Below 50% | Needs revision | Review the concept and work through an example |
+| 50% to below 80% | Needs practice | Give the class another exercise |
+| 80% or higher | Strong | Check the sample size before moving on |
 
-1. In [Render](https://dashboard.render.com/), create a Blueprint from the repository’s `main` branch. Review the web service and PostgreSQL database defined in [render.yaml](render.yaml) and confirm the plans before deploying.
-2. Set `TRAINER_PASSWORD` to a unique random password of at least 16 characters. Once the service is live, open its HTTPS address and sign in as `trainer`.
+**Topics to revisit** shows up to three priorities, weakest first. Unclassified `General` questions are excluded from suggestions. A warning flags reports with one to four detailed submissions. One question or a small sample may give an incomplete picture.
 
-The Blueprint uses Python 3.12.12 and installs [requirements.txt](requirements.txt). On startup, [start.sh](start.sh) applies migrations, creates the initial trainer and starts Uvicorn on the assigned port. Check that `/login/` returns HTTP 200.
+**CSV export.** The owner can download a UTF-8 CSV with a byte order mark for Excel. Each row includes the assessment, student name, score, total marks, percentage, correct and incorrect counts, date, time and Indian Standard Time zone. Formula-like names and titles are escaped.
 
-Both services use [Render's free plans](https://render.com/docs/free). The web service may sleep after 15 idle minutes. The free PostgreSQL database expires 30 days after creation. Export any data you need before expiry.
+## Architecture
 
-## Connect Claude
+The trainer’s own Claude account generates content. QuizFlow uses the official Python Model Context Protocol (MCP) SDK over Streamable HTTP. Its only tool, `create_quiz`, saves a private draft. Django handles publishing and scoring. Plain Python calculates learning insights. The application makes no AI inference calls and needs no AI API keys.
 
-1. Expand **Create a quiz with Claude** on the dashboard and select **Copy MCP URL**. Anyone with this private URL can create drafts. Keep it out of public repositories, screenshots and logs.
-2. In Claude’s connector settings, add a custom connector named QuizFlow. Paste the full HTTPS URL and enable the connector in a chat. Use a publicly reachable HTTPS endpoint on port 443. See [Claude's remote connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) for setup and plan limits.
-3. Try the prompt below, approve the tool call, then refresh the dashboard.
+~~~mermaid
+flowchart LR
+    C[Trainer in Claude] -->|create_quiz via MCP| A[Uvicorn / ASGI]
+    T[Trainer browser] -->|Review and publish| A
+    S[Student browser] -->|Submit answers| A
+    A --> D[Django and Python scoring]
+    D <--> DB[(SQLite or PostgreSQL)]
+~~~
 
-> Use QuizFlow to create a three-question beginner quiz about Python loops. Provide four distinct choices per question and the correct letter A, B, C or D.
-
-For a report with grouped topics, try this prompt.
-
-> Create Python Fundamentals with two questions on Variables, one on Loops and two on Functions. Give each question four distinct choices, a correct letter and the matching topic label. Save it once using QuizFlow.
-
-To check the student experience, publish the reviewed draft and open its student link in a private window. Submit a sample response and compare the score with the trainer’s **Results** page.
-
-## Hosting configuration
-
-| Variable | Use |
+| Location | Responsibility |
 | --- | --- |
-| TRAINER_PASSWORD | Supply a random value of at least 16 characters when creating the Blueprint. Changing this variable later does not reset an existing password. |
-| TRAINER_USERNAME | Defaults to `trainer`. |
-| SECRET_KEY | Generated by the Blueprint. Keep stable to preserve connector URLs and sessions. |
-| DATABASE_URL | Linked from quizflow-db. Local default is db.sqlite3. |
-| RENDER_EXTERNAL_HOSTNAME | Render supplies the public hostname. APP_HOST overrides it for another trusted host. |
-| PYTHON_VERSION, PORT | Blueprint pins Python. Render supplies the listening port. |
+| [config/asgi.py](config/asgi.py), [connector.py](quizzes/connector.py) | Route the private connector and identify the trainer |
+| [schema.py](quizzes/schema.py), [models.py](quizzes/models.py) | Validate drafts and persist quizzes and submissions |
+| [views.py](quizzes/views.py), [signup.py](quizzes/signup.py) | Registration, permissions, publication, grading and CSV |
+| [insights.py](quizzes/insights.py) | Question counts, topic accuracy and feedback |
+| [templates/](templates/) | Django HTML templates with inline CSS and JavaScript |
+| [smoke.py](smoke.py) | Isolated HTTP, MCP, migration and restart checks |
 
-For other hosts, set `APP_HOST` to the public hostname without the scheme or path. Supply a persistent PostgreSQL URL, a long random secret key and the initial trainer password. Install the requirements and run `sh start.sh` behind a trusted HTTPS proxy that forwards `Host` and sets `X-Forwarded-Proto`. Keep the application port private and exclude connector paths from access logs.
+## Local setup on Windows
 
-Changing a trainer's password revokes their connector URL. Use `python manage.py changepassword trainer` in a trusted environment connected to the deployed database, then copy the new URL and reconnect Claude.
-
-## Windows local setup
-
-Use Python 3.12 or 3.14. Open PowerShell in the QuizFlow folder containing manage.py. Skip venv creation if it exists. Use a shell without production environment variables.
+Use Python 3.12 or 3.14 and PowerShell in the directory containing `manage.py`. Start with a shell free of hosted database and service settings. Skip the first command if `venv` already exists.
 
 ~~~powershell
 python -m venv venv
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe manage.py migrate
-.\venv\Scripts\python.exe -m uvicorn config.asgi:application --no-access-log --lifespan on
+$p = ".\venv\Scripts\python.exe"
+& $p -m pip install -r requirements.txt
+& $p manage.py migrate
+& $p -m uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --lifespan on --no-access-log
 ~~~
 
-Open http://127.0.0.1:8000/ and sign in or create a local trainer account. Use Uvicorn to serve both Django and MCP. Local development defaults to SQLite. Production uses PostgreSQL. The local settings are for loopback only.
+Open [localhost](http://127.0.0.1:8000/) and register or sign in. Local development uses `db.sqlite3`. Use Uvicorn for both Django and MCP. Django’s development server alone does not start the MCP transport.
 
-## Test the complete flow without Claude
+### Tests
 
-Use a fresh PowerShell session. The smoke test starts its own loopback servers, migrates a temporary SQLite database, creates disposable trainers and stops the servers. It ignores your application database. Beautiful Soup is only needed for testing.
+Run these in a local PowerShell session. Beautiful Soup is only needed for the smoke test.
 
 ~~~powershell
 $p = ".\venv\Scripts\python.exe"
@@ -103,24 +91,29 @@ $p = ".\venv\Scripts\python.exe"
 & $p smoke.py
 ~~~
 
-The smoke test upgrades a disposable previous-schema database and verifies historical links, login and scores. The official MCP client creates both untagged and tagged assessments. HTTP checks cover editing, publishing, scoring, retries, analytics, CSV, trainer isolation, restart persistence and connector revocation. A real Claude account requires a separate HTTPS check.
+The smoke test starts its own loopback servers and disposable SQLite database. It verifies a previous-schema upgrade, trainer isolation, SDK tool discovery, tagged and untagged drafts, editing, scoring, retries, analytics, CSV, persistence and connector revocation. A live Claude connection requires a separate check.
 
-## Troubleshooting
+## Hosting and deployment
 
-- If the connector times out, wake the service, verify /login/ and retry. Use Uvicorn with lifespan enabled. Django runserver serves only the web pages.
-- For an unavailable tool, verify the full private URL, enable QuizFlow in chat and reconnect after a password or secret change. Treat this URL like a password. Avoid logging request paths at the proxy.
-- For HTTP 400, 403 or 421, check the public hostname and trusted proxy forwarding of Host and X-Forwarded-Proto. Keep host, origin and CSRF checks enabled.
-- If startup fails, check the trainer password length, linked database status and migration logs. Avoid printing environment variables. On Windows, local SQLite needs no PostgreSQL binaries.
+For a new installation, create a [Render Blueprint](https://dashboard.render.com/) from the repository and review [render.yaml](render.yaml). Supply a unique initial password. Render installs [requirements.txt](requirements.txt) and runs `sh start.sh`. The [startup script](start.sh) applies migrations, creates the initial trainer if missing and starts Uvicorn. Verify `/login/` returns HTTP 200.
 
-## Architecture
+| Environment variable | Configuration |
+| --- | --- |
+| `TRAINER_USERNAME`, `TRAINER_PASSWORD` | Initial account, default username `trainer`. Use a random password of at least 16 characters. Changing the variable does not reset an existing password. |
+| `SECRET_KEY` | Generated by the Blueprint. Keep stable to preserve connector URLs and sessions. |
+| `DATABASE_URL` | Linked PostgreSQL connection on Render. Keep the existing database on updates. |
+| `RENDER_EXTERNAL_HOSTNAME`, `APP_HOST` | Render provides the hostname. For other hosts set `APP_HOST` to the public hostname without a scheme or path. |
+| `PYTHON_VERSION`, `PORT` | Blueprint pins Python 3.12.12. Render supplies the listening port. |
 
-Uvicorn serves Django and the official Python MCP SDK in one ASGI application. MCP uses Streamable HTTP. The templates include CSS and clipboard JavaScript inline, so deployment requires no separate static asset build.
+For other hosts, put the application behind a trusted HTTPS proxy that forwards `Host` and sets `X-Forwarded-Proto`. Keep the application port private. Exclude connector and receipt paths from logs.
 
-- [config/asgi.py](config/asgi.py) routes the private MCP URL to the one create_quiz tool. The tool can only save drafts. All other pages go to Django.
-- [quizzes/schema.py](quizzes/schema.py) validates 1–30 questions, four distinct options per question, and correct letters. A trainer must check factual accuracy.
-- [quizzes/models.py](quizzes/models.py) stores quizzes and scored attempts. [quizzes/views.py](quizzes/views.py) checks ownership, locks publication, and grades answers. Refreshing the receipt does not create another attempt.
-- [templates/](templates/) contains sign-in and the four screens. base.html holds shared styling and the copy button.
+The configured [free Render plans](https://render.com/docs/free) have limits. The web service can sleep after 15 idle minutes and free PostgreSQL expires 30 days after creation. Plan for database expiry and back up important data.
 
-## Limitations
+**Updating an existing service.** Record the deployed revision, take a restorable database backup and check automatic deployment settings before pushing. Migration `0002_attempt_answers` adds a nullable JSON column for selections in published question order. Verify an existing quiz and receipt, then test a fresh Claude draft, submission and export. If necessary, redeploy the previous code against the same database. Leave the column in place to preserve answers. Older code may discard topic labels when saving drafts.
 
-QuizFlow is designed for low-stakes practice. A single question or a small sample may not represent a whole topic. Historical scores cannot reveal which options were chosen. Students enter their own names and can try again with a fresh form. Use fictional names in shared test accounts. Before wider rollout, add abuse limits at the host and agree a retention policy with trainers.
+## Privacy and limitations
+
+- Keep private connector URLs out of screenshots and public repositories. To revoke a link, change the trainer password with `python manage.py changepassword USERNAME` in a trusted environment connected to the correct database. Reconnect Claude using the new URL.
+- Anyone with a receipt link can see that submission. Keep receipts and downloaded student data private. Use fictional names in shared test accounts.
+- QuizFlow is for low-stakes practice. Names are self-reported, and a fresh form permits another attempt. One person can account for several submissions.
+- Email ownership is unverified. Signup is limited to ten attempts per client address per ten minutes in each process. Before wider rollout, review proxy addresses, shared rate limits and data retention.

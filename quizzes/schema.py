@@ -1,11 +1,17 @@
 from typing import Annotated, Literal
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator, model_validator
+
+def normalize_newlines(value):
+    # Browsers send textarea line breaks as CRLF, even for LF input from MCP.
+    return value.replace("\r\n", "\n").replace("\r", "\n") if isinstance(value, str) else value
+
 
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^\r\n\x00]+$")
 ]
 Option = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300),
+    BeforeValidator(normalize_newlines),
 ]
 
 
@@ -16,7 +22,8 @@ def topic_label(value):
 
 class Question(BaseModel, extra="forbid"):
     prompt: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800),
+        BeforeValidator(normalize_newlines),
     ]
     options: Annotated[list[Option], Field(min_length=4, max_length=4)]
     correct: Literal["A", "B", "C", "D"]
