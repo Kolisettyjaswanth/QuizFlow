@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block body %}<section class="narrow"><span class="tag">Trainer workspace</span><h1>Sign in</h1>
+<p>Review assessments and see your students’ scores.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button>Sign in →</button></form></section>{% endblock %}

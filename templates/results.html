@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block body %}
+<a href="/">← Assessments</a>
+<div style="margin-top:22px"><span class="tag live">● Published</span><h1>{{ quiz.title }}</h1></div>
+<section><h2>Student link</h2><p>Share this link with your class. Students can answer without an account.</p>
+<div class="actions"><input class="copy" readonly aria-label="Student link" value="{{ link }}"><button onclick="copyLink(this)">Copy link</button><a href="{{ link }}" target="_blank" rel="noopener">Open ↗</a></div></section>
+<section><div class="row"><h2>Results ({{ attempts|length }})</h2><a href="">↻ Refresh</a></div>
+{% if attempts %}<table><thead><tr><th>Student</th><th>Submitted (IST)</th><th>Score</th></tr></thead><tbody>
+{% for a in attempts %}<tr><td>{{ a.name }}</td><td>{{ a.submitted|date:"j M, H:i" }}</td><td>{{ a.score }} / {{ quiz.questions|length }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p>No submissions yet. Refresh after a student finishes.</p>{% endif %}</section>{% endblock %}

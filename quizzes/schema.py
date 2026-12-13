@@ -1,0 +1,31 @@
+from typing import Annotated, Literal
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+Option = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
+]
+
+
+class Question(BaseModel):
+    prompt: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+    ]
+    options: Annotated[list[Option], Field(min_length=4, max_length=4)]
+    correct: Literal["A", "B", "C", "D"]
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if len({o.casefold() for o in self.options}) != 4:
+            raise ValueError("Each option must be different.")
+        return self
+
+
+Questions = Annotated[list[Question], Field(min_length=1, max_length=30)]
+
+
+class Draft(BaseModel):
+    title: Title
+    questions: Questions

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: quizflow
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: sh start.sh
+    healthCheckPath: /login/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: TRAINER_USERNAME
+        value: trainer
+      - key: TRAINER_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: quizflow-db
+          property: connectionString
+databases:
+  - name: quizflow-db
+    databaseName: quizflow

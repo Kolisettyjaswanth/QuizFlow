@@ -1,0 +1,13 @@
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import path
+from quizzes import views
+
+urlpatterns = [
+    path("login/", LoginView.as_view(template_name="login.html")),
+    path("logout/", LogoutView.as_view()),
+    path("", views.home, name="home"),
+    path("edit/<int:pk>/", views.edit, name="edit"),
+    path("results/<int:pk>/", views.results, name="results"),
+    path("exam/<uuid:code>/", views.exam, name="exam"),
+    path("exam/<uuid:code>/<uuid:receipt>/", views.exam, name="receipt"),
+]
