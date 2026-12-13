@@ -16,3 +16,15 @@ staticfiles/
 *.pem
 *.key
 .pytest_cache/
+backups/
+*.sql
+*.dump
+*.bak
+*.db
+*.csv
+screenshots/
+reports/
+test-results/
+playwright-report/
+.coverage
+.ruff_cache/

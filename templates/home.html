@@ -2,12 +2,12 @@
 {% block body %}
 <span class="tag">Trainer workspace · {{ user.username }}</span>
 <div class="row"><h1>Assessments</h1><a href="/">↻ Refresh</a></div>
-<p>Review drafts from Claude and share published quizzes with your class.</p>
+<p>Teach a topic. Test understanding. Identify learning gaps.</p>
 <details {% if not quizzes %}open{% endif %}><summary>Create a quiz with Claude</summary>
 <p>1. In Claude’s connector settings, add a custom connector named QuizFlow. Paste this private URL. Anyone with it can create drafts in your workspace.</p>
 <div class="actions"><input class="copy" readonly type="password" aria-label="Private MCP URL" value="{{ connector }}"><button onclick="copyLink(this)">Copy MCP URL</button></div>
 <p>2. Enable QuizFlow in a Claude chat and try this prompt.</p>
-<section>Create a 3-question beginner quiz on Python loops with four options per question. Save it using QuizFlow.</section>
+<section>Create a 3-question beginner quiz on Python loops with four options and a short topic label per question. Save it using QuizFlow.</section>
 <p>3. Approve the tool call, then <a href="/">refresh this dashboard</a>.</p>
 </details>
 {% for q in quizzes %}<section class="row"><div><span class="tag {% if q.published %}live{% endif %}">{% if q.published %}● Published{% else %}Draft{% endif %} · #{{ q.id }}</span>

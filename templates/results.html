@@ -1,10 +1,92 @@
 {% extends "base.html" %}
 {% block body %}
-<a href="/">← Assessments</a>
+<div class="row">
+  <a href="/">← Assessments</a>
+  <a href="{% url 'results' quiz.pk %}">↻ Refresh</a>
+</div>
 <div style="margin-top:22px"><span class="tag live">● Published</span><h1>{{ quiz.title }}</h1></div>
-<section><h2>Student link</h2><p>Share this link with your class. Students can answer without an account.</p>
-<div class="actions"><input class="copy" readonly aria-label="Student link" value="{{ link }}"><button onclick="copyLink(this)">Copy link</button><a href="{{ link }}" target="_blank" rel="noopener">Open ↗</a></div></section>
-<section><div class="row"><h2>Results ({{ attempts|length }})</h2><a href="{% url 'results' quiz.pk %}">↻ Refresh</a></div>
-{% if attempts %}<table><thead><tr><th>Student</th><th>Submitted (IST)</th><th>Score</th></tr></thead><tbody>
-{% for a in attempts %}<tr><td>{{ a.name }}</td><td>{{ a.submitted|date:"j M, H:i" }}</td><td>{{ a.score }} / {{ quiz.questions|length }}</td></tr>{% endfor %}
-</tbody></table>{% else %}<p>No submissions yet. Refresh after a student finishes.</p>{% endif %}</section>{% endblock %}
+<section>
+  <h2>Student link</h2>
+  <div class="actions">
+    <input class="copy" readonly aria-label="Student link" value="{{ link }}">
+    <button onclick="copyLink(this)">Copy link</button>
+    <a href="{{ link }}" target="_blank" rel="noopener">Open ↗</a>
+  </div>
+</section>
+
+<div class="row">
+  <h2>Class performance</h2>
+  <a href="#submissions">View submissions ↓</a>
+  <a class="btn muted" href="{% url 'export_results' quiz.pk %}">Export CSV ↓</a>
+</div>
+<div class="metrics">
+  <div>Submissions<strong>{{ attempts|length }}</strong></div>
+  <div>Average<strong>{{ report.average }}</strong></div>
+  <div>Highest<strong>{{ report.highest }}</strong></div>
+  <div>Lowest<strong>{{ report.lowest }}</strong></div>
+</div>
+<p>Detailed insights are available for {{ report.detailed }} of {{ attempts|length }} submissions.
+{% if report.detailed and report.detailed < 5 %}<strong>Early results — based on limited submissions.</strong>{% endif %}</p>
+
+{% if report.detailed %}
+<section class="revisit">
+  <h2>Topics to revisit</h2>
+  {% for t in report.priorities %}
+    <p><strong>{{ t.name }}</strong> · {{ t.accuracy }} accuracy across {{ t.size }} question{{ t.size|pluralize }}.
+    {% if t.tone == "revise" %}Review this topic before the next assessment.{% else %}Give the class more practice on this topic.{% endif %}</p>
+  {% empty %}
+    {% if report.all_strong %}<p>Recorded responses show strong performance across all classified topics.</p>
+    {% else %}<p>These questions are unclassified. Add topic labels to your next draft for revision suggestions.</p>{% endif %}
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Topic performance</h2>
+  <small>Lowest accuracy first · General includes unclassified questions</small>
+  {% for t in report.topics %}
+    <div class="topic">
+      <div class="row"><strong>{{ t.name }}</strong>{% include "rating.html" with item=t %}</div>
+      <div class="track {{ t.tone }}" aria-hidden="true"><span style="width:{{ t.accuracy }}"></span></div>
+      <small>{{ t.size }} question{{ t.size|pluralize }} · {{ t.correct }} of {{ t.total }} answers correct</small>
+    </div>
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Question performance</h2>
+  <small>Expand a question to see answer counts and common mistakes.</small>
+  {% for q in report.questions %}
+    <details class="question">
+      <summary>
+        Q{{ forloop.counter }} · {{ q.topic }}
+        <span class="prompt{% if q.prompt|length > 100 %} preview{% endif %}">{{ q.prompt|truncatechars:100 }}</span>
+        {% include "rating.html" with item=q %}
+        <span class="track {{ q.tone }}" aria-hidden="true"><span style="width:{{ q.accuracy }}"></span></span>
+      </summary>
+      {% if q.prompt|length > 100 %}<p class="prompt">{{ q.prompt }}</p>{% endif %}
+      <p>{{ q.correct }} correct · {{ q.incorrect }} incorrect · {{ q.total }} recorded</p>
+      <p>Correct answer <strong class="code">{{ q.key }}. {{ q.answer }}</strong></p>
+      {% if q.common %}
+        <strong>Most common incorrect answer{{ q.common|pluralize }}</strong>
+        {% for letter, option in q.common %}
+          <div class="mistake"><span class="code">{{ letter }}. {{ option }}</span> <small>{{ q.peak }} of {{ q.total }} submissions</small></div>
+        {% endfor %}
+      {% else %}<p>All recorded responses were correct.</p>{% endif %}
+    </details>
+  {% endfor %}
+</section>
+{% else %}
+<section><h2>Learning insights</h2><p>Question-level insights will appear after new submissions.</p></section>
+{% endif %}
+
+<section id="submissions">
+  <h2>Results ({{ attempts|length }})</h2>
+  {% if attempts %}
+  <small>Each row is a submission. Names are self-reported.</small>
+  <table>
+    <thead><tr><th>Student</th><th>Submitted (IST)</th><th>Score</th></tr></thead>
+    <tbody>{% for a in attempts %}<tr><td>{{ a.name }}</td><td>{{ a.submitted|date:"j M, H:i" }}</td><td>{{ a.score }} / {{ quiz.questions|length }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p>No submissions yet. Refresh after a student finishes.</p>{% endif %}
+</section>
+{% endblock %}

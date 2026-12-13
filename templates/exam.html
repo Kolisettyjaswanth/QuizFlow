@@ -1,7 +1,19 @@
 {% extends "base.html" %}
 {% block body %}
 <span class="tag">Student assessment</span><h1>{{ quiz.title }}</h1>
-{% if attempt %}<section><span class="tag live">✓ Submitted</span><h2>{{ attempt.name }}, your score is {{ attempt.score }} / {{ quiz.questions|length }}</h2><p>Your trainer can now see your result.</p></section>
+{% if attempt %}
+<section>
+  <span class="tag live">✓ Submitted</span>
+  <h2>{{ attempt.name }}, your score is {{ attempt.score }} / {{ total }}</h2>
+  <p>Accuracy <strong>{{ accuracy }}</strong> · {{ attempt.score }} correct · {{ incorrect }} incorrect</p>
+  {% if practice %}
+    <h2>Topics to practise</h2>
+    <ul>{% for topic in practice %}<li>{{ topic }}</li>{% endfor %}</ul>
+    <p>Keep going! Review these topics and try another assessment when you’re ready.</p>
+  {% elif total and not incorrect %}<p>Full marks! Try a more challenging assessment next.</p>
+  {% else %}<p>Thanks for taking the assessment. Ask your trainer what to practise next.</p>{% endif %}
+  <small>Your trainer can now see your result.</small>
+</section>
 {% else %}
 <p>{{ quiz.questions|length }} question{{ quiz.questions|length|pluralize }} · 1 point each · Choose one answer per question.</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">

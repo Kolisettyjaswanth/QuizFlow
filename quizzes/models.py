@@ -15,5 +15,7 @@ class Attempt(models.Model):
     quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="attempts")
     name = models.CharField(max_length=80)
     score = models.PositiveIntegerField()
+    # Ordered by locked question position. NULL means only the score was recorded.
+    answers = models.JSONField(null=True, blank=True)
     submitted = models.DateTimeField(auto_now_add=True)
     receipt = models.UUIDField(unique=True)

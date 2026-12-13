@@ -8,6 +8,9 @@
 {% for q in quiz.questions %}{% with n=forloop.counter %}
 <section><label class="tag" for="p{{ n }}">Question {{ n }} of {{ quiz.questions|length }}</label>
 <textarea name="prompt{{ n }}" id="p{{ n }}" rows="3" maxlength="800" required>{{ q.prompt }}</textarea>
+<label for="topic{{ n }}">Topic <small>(optional)</small></label>
+<input id="topic{{ n }}" name="topic{{ n }}" maxlength="60" value="{{ q.topic|default_if_none:'' }}" placeholder="General">
+<p><small>Reuse the same label to group questions in results.</small></p>
 <small>Choose the correct option</small>
 {% for option in q.options %}{% cycle 'A' 'B' 'C' 'D' as letter silent %}
 <div class="option"><input type="radio" name="correct{{ n }}" value="{{ letter }}" aria-label="Question {{ n }}: mark {{ letter }} correct" required {% if q.correct == letter %}checked{% endif %}>

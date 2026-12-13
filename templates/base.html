@@ -19,6 +19,25 @@ input[type=radio]{width:19px;height:19px;flex:none;accent-color:#5046cf}
 table{width:100%;text-align:left;border-collapse:collapse;table-layout:fixed}td,th{border-bottom:1px solid #e3e6ef;padding:12px 4px}th{color:#556078;font-size:14px}td:last-child,th:last-child{text-align:right}
 textarea,.choice span,h2[style]{tab-size:4}.narrow{max-width:450px;margin:5vh auto}.copy{flex:1;min-width:140px}
 @media(max-width:540px){main{padding-top:25px}.row>div{width:100%}.actions button{flex:auto}table{font-size:14px}}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0;font-variant-numeric:tabular-nums}
+.metrics>div{background:white;color:#54627a;padding:16px;border:1px solid #dee3ed;border-radius:14px;font-size:14px}
+.metrics strong{display:block;color:#182440;font-size:clamp(23px,3vw,30px)}
+.metrics>div:first-child strong{color:#5046cf}
+.revisit{background:#efeeff;border-color:#dcd9fa}.revisit p{color:#344059}
+section>:last-child{margin-bottom:0}
+.topic,.question{margin:16px 0 0;padding:16px 0 0;border:0;border-top:1px solid #dee3ed;border-radius:0;background:white;box-shadow:none}
+.strong{--ink:#08644e;--fill:#138062;--bg:#e1f6ec}
+.practice{--ink:#824500;--fill:#cd800c;--bg:#fff2d6}
+.revise{--ink:#a0243a;--fill:#cc4255;--bg:#ffedf0}
+.rating{display:inline-block;border-radius:8px;font-size:14px;font-weight:600;padding:4px 9px;color:var(--ink);background:var(--bg)}
+.track,.track span{display:block;height:7px;border-radius:8px;background:#edf0f6}
+.track{margin:10px 0 5px}.track span{background:var(--fill)}
+.question[open] .preview{display:none}
+.prompt,.code{white-space:pre-wrap;tab-size:4;overflow-wrap:anywhere}
+.prompt{display:block;color:#182440;margin:7px 0;font-weight:500}
+.mistake{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;background:#f6f7fb;padding:10px;border-radius:8px;margin-top:8px}
+:focus-visible{outline:3px solid #5046cf;outline-offset:3px}
+@media(max-width:640px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.topic .row{gap:6px}.metrics>div{padding:12px}}
 </style></head><body><header><nav><span class="brand"><b>✓</b>QuizFlow</span>
 {% if user.is_authenticated and not ticket and not attempt %}<form method="post" action="/logout/">{% csrf_token %}<button class="muted">Sign out</button></form>{% endif %}
 </nav></header><main>{% for message in messages %}<div role="status" class="{{ message.tags }}">{{ message }}</div>{% endfor %}

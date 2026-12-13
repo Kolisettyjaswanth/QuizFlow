@@ -1,5 +1,7 @@
 """Run with Python and beautifulsoup4. All data lives in a temporary SQLite file."""
 import asyncio
+import csv
+import io
 import os
 import re
 import secrets
@@ -27,7 +29,21 @@ QUESTIONS = [
 ]
 
 
-async def create(url, headers=None):
+FUNDAMENTALS = [
+    dict(topic="Variables", prompt="Which assignment sets x to 1?",
+         options=["x = 1", "x == 1", "1 = x", "x = 2"], correct="A"),
+    dict(topic="Variables", prompt="Which is a valid variable name?",
+         options=["2x", "x2", "x-y", "for"], correct="B"),
+    dict(topic="Loops", prompt="How many iterations in range(2)?",
+         options=["0", "1", "2", "3"], correct="C"),
+    dict(topic="Functions", prompt="Which keyword defines a function?",
+         options=["define", "fn", "func", "def"], correct="D"),
+    dict(topic="Functions", prompt="Which keyword sends a value back to the caller?",
+         options=["return", "print", "pass", "break"], correct="A"),
+]
+
+
+async def create(url, headers=None, *, title="Python Basics", questions=QUESTIONS):
     async with httpx.AsyncClient(headers=headers, trust_env=False, timeout=15) as client:
         async with streamable_http_client(url, http_client=client) as (read, write, _):
             async with ClientSession(read, write) as session:
@@ -50,12 +66,12 @@ async def create(url, headers=None):
                     )
                     assert rejected.isError
                 result = await session.call_tool(
-                    "create_quiz", {"title": "Python Basics", "questions": QUESTIONS}
+                    "create_quiz", {"title": title, "questions": questions}
                 )
                 assert not result.isError
                 match = re.search(r"Draft #(\d+) saved with 5 questions", result.content[0].text)
                 assert match
-                print("Six invalid calls rejected, Python Basics saved")
+                print("Six invalid calls rejected, draft saved")
                 return match[1]
 
 
@@ -135,6 +151,72 @@ def exercise(client, student, username, password, headers=None):
     return link, results, url
 
 
+def verify_insights(client, path):
+    doc = page(client.get(path))
+    assert [el.text for el in doc.select(".metrics strong")] == ["5", "44%", "100%", "0%"]
+    assert "5 of 5 submissions" in doc.text and "Early results" not in doc.text
+    assert [n.text for n in doc.select(".revisit strong")] == ["Functions", "Loops", "Variables"]
+    assert [n.text for n in doc.select(".topic strong")] == ["Functions", "Loops", "Variables"]
+    assert [n.text for n in doc.select(".topic b")] == ["20%", "40%", "70%"]
+    for row, expected in zip(doc.select(".topic"), ["2 of 10", "2 of 5", "7 of 10"], strict=True):
+        assert expected in row.text
+    assert [n.text for n in doc.select(".question b")] == ["80%", "60%", "40%", "20%", "20%"]
+    for row, expected in zip(doc.select(".question"), [
+        ["B. x == 1"], ["C. x-y"], ["A. 0"], ["A. define", "B. fn"], ["B. print", "C. pass"]
+    ], strict=True):
+        assert [n.text for n in row.select(".mistake .code")] == expected
+    response = client.get(path + "export.csv")
+    response.raise_for_status()
+    records = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+    assert len(records) == 5
+    for record, letter, score in zip(reversed(records), "ABCDE", [5, 3, 2, 1, 0], strict=True):
+        assert record["Assessment title"] == "Python Fundamentals Assessment"
+        assert record["Student name"] == "Student " + letter
+        assert record["Score"] == record["Correct answers"] == str(score)
+        assert record["Incorrect answers"] == str(5 - score)
+        assert record["Percentage"] == f"{score * 20}%"
+    print("Class 44%, topics 20/40/70%, questions 80/60/40/20/20%, mistakes and CSV passed")
+
+
+SUBMISSIONS = ["ABCDA", "ABCAB", "ABABC", "ACBAB", "BCABC"]
+
+
+def verify_stored_answers():
+    from quizzes.models import Attempt
+
+    stored = Attempt.objects.filter(
+        quiz__title="Python Fundamentals Assessment"
+    ).order_by("pk").values_list("answers", flat=True)
+    assert list(stored) == [list(choices) for choices in SUBMISSIONS]
+    print("All 25 answer positions preserved")
+
+
+def exercise_insights(client, student, url):
+    pk = asyncio.run(create(url, title="Python Fundamentals Assessment", questions=FUNDAMENTALS))
+    edit, results = f"/edit/{pk}/", f"/results/{pk}/"
+    data = form(page(client.get(edit)))
+    assert data["topic2"] == "Variables"
+    data.update(prompt2="Which Python variable name is valid?", topic2="  variables ", action="save")
+    saved = form(page(client.post(edit, data=data)))
+    assert saved["topic2"] == "variables" and saved["prompt2"] == data["prompt2"]
+    published = page(client.post(edit, data=dict(saved, action="publish")))
+    link = published.select_one(".copy")["value"]
+    assert student.get(results + "export.csv").url.path == "/login/"
+    for letter, choices, score in zip("ABCDE", SUBMISSIONS,
+                                      [5, 3, 2, 1, 0], strict=True):
+        answers = form(page(student.get(link)))
+        answers.update({str(i): a for i, a in enumerate(choices, 1)})
+        answers.update(name="Student " + letter, score="5")
+        receipt = page(student.post(link, data=answers))
+        assert f"Student {letter}, your score is {score} / 5" in receipt.text
+        assert f"{20 * score}%" in receipt.text and "Export CSV" not in receipt.text
+        assert ("Functions" in receipt.text) == (score < 5)
+        assert ("Loops" in receipt.text) == (score < 3)
+        assert ("Variables" in receipt.text) == (score < 2)
+    verify_insights(client, results)
+    return results
+
+
 def run(env, *args):
     subprocess.run([sys.executable, "manage.py", *args], env=env, check=True)
 
@@ -151,7 +233,7 @@ def serve(env, headers=None):
     ], env=env)
     try:
         with httpx.Client(base_url=base, headers=headers, trust_env=False) as probe:
-            for _ in range(100):
+            for _ in range(600):
                 if process.poll() is not None:
                     raise RuntimeError("Uvicorn exited")
                 try:
@@ -167,6 +249,60 @@ def serve(env, headers=None):
         process.wait(timeout=10)
 
 
+def check_upgrade(env):
+    """Use only a fresh disposable database, before the HTTP acceptance tests."""
+    run(env, "migrate", "auth", "--verbosity", "0")
+    run(env, "migrate", "sessions", "--verbosity", "0")
+    run(env, "migrate", "quizzes", "0001", "--verbosity", "0")
+    run(env, "shell", "-c", "from smoke import verify_upgrade; verify_upgrade()")
+
+
+def verify_upgrade():
+    """Exercise actual previous-schema rows inside the isolated Django process."""
+    import uuid
+    from django.contrib.auth.models import User
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+    from django.test import Client
+    from quizzes.connector import connector_path
+    from quizzes.models import Attempt, Quiz
+    from django.core.management import call_command
+
+    state = MigrationExecutor(connection).loader.project_state([("quizzes", "0001_initial")])
+    OldQuiz = state.apps.get_model("quizzes", "Quiz")
+    OldAttempt = state.apps.get_model("quizzes", "Attempt")
+    password = os.environ["TRAINER_PASSWORD"]
+    owner = User.objects.create_user("legacy", password=password)
+    url = connector_path(owner)
+    question = dict(prompt="First index?", options=["0", "1", "2", "3"], correct="A")
+    quiz = OldQuiz.objects.create(owner_id=owner.pk, title="Legacy", published=True, questions=[question])
+    draft = OldQuiz.objects.create(owner_id=owner.pk, title="Old draft", questions=[question])
+    old = OldAttempt.objects.create(quiz=quiz, name="Previous", score=1, receipt=uuid.uuid4())
+    client = Client(HTTP_HOST="localhost")
+    assert client.login(username="legacy", password=password)
+    call_command("migrate", interactive=False, verbosity=0)
+    assert connector_path(User.objects.get(pk=owner.pk)) == url
+    assert Quiz.objects.get(pk=quiz.pk).code == quiz.code
+    assert Quiz.objects.get(pk=draft.pk).questions == [question]
+    saved = Attempt.objects.get(pk=old.pk)
+    assert saved.answers is None and saved.score == 1 and saved.name == old.name
+    assert saved.submitted == old.submitted and saved.receipt == old.receipt
+    assert client.get("/").status_code == 200
+    assert client.login(username="legacy", password=password)
+    assert client.get(f"/edit/{draft.pk}/").status_code == 200
+    assert client.get(f"/exam/{quiz.code}/").status_code == 200
+    receipt = client.get(f"/exam/{quiz.code}/{old.receipt}/")
+    assert b"1 / 1" in receipt.content and b"Topics to practise" not in receipt.content
+    report = client.get(f"/results/{quiz.pk}/")
+    assert b"0 of 1 submissions" in report.content and b"100%" in report.content
+    assert b"Previous" in client.get(f"/results/{quiz.pk}/export.csv").content
+    edited = dict(revision=0, title="Old draft", prompt1="First index?", correct1="A",
+                  A1="0", B1="1", C1="2", D1="3", action="save")
+    assert client.post(f"/edit/{draft.pk}/", edited).status_code == 302
+    assert Quiz.objects.get(pk=draft.pk).questions == [dict(question, topic="General")]
+    print("Legacy login, session, connector, IDs, links, draft, receipt and score preserved")
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Run without -O so validation is enabled")
@@ -175,6 +311,7 @@ def main():
                    DJANGO_SETTINGS_MODULE="config.settings", TRAINER_USERNAME="audit",
                    TRAINER_PASSWORD=secrets.token_urlsafe(24),
                    DATABASE_URL="sqlite:///" + Path(directory, "smoke.sqlite3").as_posix())
+        check_upgrade(env)
         run(env, "migrate", "--noinput", "--verbosity", "0")
         run(dict(env, TRAINER_USERNAME="second"), "setuptrainer")
         with serve(env) as base:
@@ -189,16 +326,21 @@ def main():
                 client.post("/logout/", data=form(workspace))
                 print("Trainer signup and private workspace passed")
                 link, results, url = exercise(client, student, "audit", env["TRAINER_PASSWORD"])
+                insights = exercise_insights(client, student, url)
                 client.post("/logout/", data=form(page(client.get("/"))))
                 other = login(client, "second", env["TRAINER_PASSWORD"])
                 assert "No assessments yet" in other.text
                 assert client.get(results).status_code == 404
+                assert client.get(insights).status_code == 404
+                assert client.get(insights + "export.csv").status_code == 404
                 assert other.select_one(".copy")["value"] != url
+        run(env, "shell", "-c", "from smoke import verify_stored_answers; verify_stored_answers()")
         run(env, "setuptrainer")
         with serve(env) as base, httpx.Client(base_url=base, follow_redirects=True, trust_env=False) as client:
             assert "Python Basics" in page(client.get(link)).text
             login(client, "audit", env["TRAINER_PASSWORD"])
             verify(client, results)
+            verify_insights(client, insights)
             run(env, "shell", "-c", "from django.contrib.auth.models import User; "
                 "u=User.objects.get(username='audit'); u.set_unusable_password(); u.save()")
             assert client.post(httpx.URL(url).path, json={}).status_code == 404
