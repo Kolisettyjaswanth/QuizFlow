@@ -1,15 +1,32 @@
-# QuizFlow · Instant assessments for trainers
+# QuizFlow
 
-A trainer asks Claude to write a quiz, checks the draft, then shares one link with the class. Students enter their name and submit answers without signing up. Django calculates each score on the server. Claude can close after creating the draft. The app makes no AI calls and needs no AI keys.
+QuizFlow helps independent trainers and coaching institutes turn a Claude conversation into a graded multiple-choice assessment. Trainers review the questions before sharing a link. Students need only a name and a browser.
 
-## Deploy for the Volopay demo
+## How it works
 
-1. Sign in to [Render](https://dashboard.render.com/) with GitHub. Create a Blueprint from Kolisettyjaswanth/QuizFlow on main. The render.yaml file defines a Python web service and PostgreSQL database. Review both plans and costs before confirming. Pick a database that will remain active through evaluation.
-2. Set TRAINER_PASSWORD to a new random password of at least 16 characters. Save it privately. The username is trainer. Use this deployment only for demo data. Wait for the service to go live.
-3. Open its HTTPS address and sign in. Expand **Create a quiz with Claude** and click **Copy MCP URL**. This private link grants draft creation. Keep it out of public videos, GitHub, and logs. Only send the demo link and demo credentials privately to evaluators.
-4. In Claude, open connector settings, add a custom connector named QuizFlow, paste the complete URL, and connect. Enable QuizFlow in the chat. No OAuth client details are needed. A local address will not work with cloud Claude.
-5. Ask Claude to “Use QuizFlow to create a three-question beginner quiz about Python loops. Provide four distinct choices per question and the correct letter A, B, C or D.” Approve create_quiz. Refresh the dashboard to see the draft.
-6. Change a question, check the selected answers, save, reopen and publish. Publishing locks the draft so everyone's score uses the same questions. Copy the student link, open in a private browser window, and submit under a fictional name. Refresh Results and verify the score. Repeat once on a phone before recording.
+1. Claude generates questions and calls the `create_quiz` tool through the Model Context Protocol (MCP).
+2. QuizFlow validates the questions and saves a private draft. The trainer can edit the wording, options and answer key.
+3. The trainer publishes the assessment and shares the student link. Publishing locks the questions for consistent scoring.
+4. Django grades submissions on the server. Each student sees their score, and the trainer sees all submissions.
+
+The assessment stays available after the chat ends. QuizFlow makes no AI inference calls and requires no AI API keys.
+
+## Deploy on Render
+
+1. In [Render](https://dashboard.render.com/), create a Blueprint from the repository’s `main` branch. Review the web service and PostgreSQL database defined in [render.yaml](render.yaml) and confirm the plans before deploying.
+2. Set `TRAINER_PASSWORD` to a unique random password of at least 16 characters. Once the service is live, open its HTTPS address and sign in as `trainer`.
+
+## Connect Claude
+
+1. Expand **Create a quiz with Claude** on the dashboard and select **Copy MCP URL**. Anyone with this private URL can create drafts. Keep it out of public repositories, screenshots and logs.
+2. In Claude’s connector settings, add a custom connector named QuizFlow. Paste the full HTTPS URL and enable the connector in a chat. A local address will not work with cloud Claude.
+3. Try the prompt below, approve the tool call, then refresh the dashboard.
+
+> Use QuizFlow to create a three-question beginner quiz about Python loops. Provide four distinct choices per question and the correct letter A, B, C or D.
+
+To check the student experience, publish the reviewed draft and open its student link in a private window. Submit a sample response and compare the score with the trainer’s **Results** page.
+
+## Hosting configuration
 
 For other hosting, set APP_HOST to the hostname without https:// or a slash, DATABASE_URL to a persistent PostgreSQL URL, SECRET_KEY to a long random value and TRAINER_PASSWORD as above. Install requirements.txt and run sh start.sh behind a trusted HTTPS proxy that sets X-Forwarded-Proto. Keep the application port private. Avoid logging connector URLs. The bootstrap command creates the trainer only once. To rotate the password and revoke the previous connector URL, run python manage.py changepassword trainer on the host and reconnect Claude.
 
@@ -48,5 +65,3 @@ Remove-Item Env:TEST_PASS
 - templates/ contains sign-in and the four screens. base.html holds shared styling and the copy button.
 
 Designed for low-stakes practice. A name is self-reported and a fresh form permits another attempt. Use fictional names for demos. Keep real student data out of shared test accounts. Before wider rollout, add abuse limits at the host and agree a retention policy with trainers.
-
-See [the five-minute demo guide](DEMO.md).
