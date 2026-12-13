@@ -176,11 +176,18 @@ def main():
                    TRAINER_PASSWORD=secrets.token_urlsafe(24),
                    DATABASE_URL="sqlite:///" + Path(directory, "smoke.sqlite3").as_posix())
         run(env, "migrate", "--noinput", "--verbosity", "0")
-        run(env, "setuptrainer")
         run(dict(env, TRAINER_USERNAME="second"), "setuptrainer")
         with serve(env) as base:
             with httpx.Client(base_url=base, follow_redirects=True, trust_env=False) as client, \
                     httpx.Client(base_url=base, follow_redirects=True, trust_env=False) as student:
+                registration = form(page(client.get("/signup/")))
+                registration.update(username="audit", email="audit@example.org",
+                                    password1=env["TRAINER_PASSWORD"],
+                                    password2=env["TRAINER_PASSWORD"])
+                workspace = page(client.post("/signup/", data=registration))
+                assert workspace.select_one(".copy") and "No assessments yet" in workspace.text
+                client.post("/logout/", data=form(workspace))
+                print("Trainer signup and private workspace passed")
                 link, results, url = exercise(client, student, "audit", env["TRAINER_PASSWORD"])
                 client.post("/logout/", data=form(page(client.get("/"))))
                 other = login(client, "second", env["TRAINER_PASSWORD"])

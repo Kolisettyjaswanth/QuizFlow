@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="narrow">
+  <span class="tag">Trainer workspace</span>
+  <h1>Create account</h1>
+  <p>Get your own dashboard and a private link to connect Claude.</p>
+  {% if limited %}
+    <p role="alert" class="error">Too many signup attempts. Please try again in 10 minutes.</p>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        {{ field.label_tag }}
+        {{ field }}
+        {% if field.name == 'password1' %}
+          <small id="id_password1_helptext">Use at least 10 characters. Avoid common passwords, personal details and all numbers.</small>
+        {% elif field.help_text %}
+          <small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>
+        {% endif %}
+        {{ field.errors }}
+      {% endfor %}
+      <button style="margin-top:18px;width:100%">Create trainer account →</button>
+    </form>
+  {% endif %}
+  <p style="margin-top:20px">Already registered? <a href="/login/">Sign in</a></p>
+</section>
+{% endblock %}

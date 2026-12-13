@@ -11,6 +11,12 @@ QuizFlow helps independent trainers and coaching institutes turn a Claude conver
 
 The assessment stays available after the chat ends. QuizFlow makes no AI inference calls and requires no AI API keys.
 
+## Trainer accounts
+
+Select **Create account** on the sign-in page. Choose a username, email and password. After registration, QuizFlow opens your own dashboard. Copy your private MCP URL there and connect it to your Claude account. Students only need the published quiz link.
+
+Email format is checked but inbox ownership is unverified. Signup allows ten attempts per client address per ten minutes in each server process. For larger deployments, configure shared rate limiting and verify proxy client addresses.
+
 ## Deploy on Render
 
 1. In [Render](https://dashboard.render.com/), create a Blueprint from the repository’s `main` branch. Review the web service and PostgreSQL database defined in [render.yaml](render.yaml) and confirm the plans before deploying.

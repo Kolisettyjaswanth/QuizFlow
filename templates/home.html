@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block body %}
-<span class="tag">Trainer workspace</span>
+<span class="tag">Trainer workspace · {{ user.username }}</span>
 <div class="row"><h1>Assessments</h1><a href="/">↻ Refresh</a></div>
 <p>Review drafts from Claude and share published quizzes with your class.</p>
 <details {% if not quizzes %}open{% endif %}><summary>Create a quiz with Claude</summary>
